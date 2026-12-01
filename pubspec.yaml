@@ -1,7 +1,7 @@
 name: cchelper
 description: "CcHelper - Clean Architecture Meal Planner and Helper App"
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.10.7
