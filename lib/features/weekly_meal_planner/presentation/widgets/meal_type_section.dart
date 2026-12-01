@@ -45,19 +45,18 @@ class MealTypeSection extends StatelessWidget {
     }
   }
 
-  void _addNewMeal(BuildContext context) {
-    final dateStr =
-        '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-    final isSnack = mealType == MealType.snack;
-    final newMeal = Meal(
-      id: '${dateStr}_${mealType.name}_${DateTime.now().millisecondsSinceEpoch}',
-      date: date,
-      type: mealType,
-      name: 'New ${mealType.displayName}',
-      referenceUrl: isSnack ? null : '',
-      notes: '',
+  Future<void> _addNewMeal(BuildContext context) async {
+    final newMeal = await showDialog<Meal>(
+      context: context,
+      builder: (dialogContext) => _AddMealDialog(
+        mealType: mealType,
+        date: date,
+      ),
     );
-    context.read<WeekMenuBloc>().add(AddMealEvent(newMeal));
+
+    if (newMeal != null && context.mounted) {
+      context.read<WeekMenuBloc>().add(UpdateMealEvent(newMeal));
+    }
   }
 
   @override
@@ -183,6 +182,131 @@ class MealTypeSection extends StatelessWidget {
             },
           ),
         const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+class _AddMealDialog extends StatefulWidget {
+  final MealType mealType;
+  final DateTime date;
+
+  const _AddMealDialog({
+    required this.mealType,
+    required this.date,
+  });
+
+  @override
+  State<_AddMealDialog> createState() => _AddMealDialogState();
+}
+
+class _AddMealDialogState extends State<_AddMealDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _urlController = TextEditingController();
+  final _notesController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _urlController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final dateStr =
+        '${widget.date.year.toString().padLeft(4, '0')}-${widget.date.month.toString().padLeft(2, '0')}-${widget.date.day.toString().padLeft(2, '0')}';
+    final isSnack = widget.mealType == MealType.snack;
+
+    final meal = Meal(
+      id: '${dateStr}_${widget.mealType.name}_${DateTime.now().millisecondsSinceEpoch}',
+      date: widget.date,
+      type: widget.mealType,
+      name: _nameController.text.trim(),
+      referenceUrl: isSnack ? null : _urlController.text.trim(),
+      notes: _notesController.text.trim(),
+    );
+
+    Navigator.of(context).pop(meal);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isSnack = widget.mealType == MealType.snack;
+
+    return AlertDialog(
+      title: Text('Add ${widget.mealType.displayName}'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                autofocus: true,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: 'Meal Name',
+                  hintText: 'e.g. Avocado Toast',
+                  prefixIcon: const Icon(Icons.restaurant_menu_rounded, size: 20),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  isDense: true,
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Meal name cannot be empty';
+                  }
+                  return null;
+                },
+              ),
+              if (!isSnack) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _urlController,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: 'Reference URL',
+                    hintText: 'https://...',
+                    prefixIcon: const Icon(Icons.link_rounded, size: 20),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    isDense: true,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _notesController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Notes',
+                  hintText: 'Recipe steps, ingredient details, etc.',
+                  prefixIcon: const Padding(
+                    padding: EdgeInsets.only(bottom: 36),
+                    child: Icon(Icons.notes_rounded, size: 20),
+                  ),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  isDense: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.icon(
+          icon: const Icon(Icons.check_rounded, size: 18),
+          label: const Text('Save'),
+          onPressed: _submit,
+        ),
       ],
     );
   }
