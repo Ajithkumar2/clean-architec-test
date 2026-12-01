@@ -48,7 +48,7 @@ jobs:
         env:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
 #          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          ANDROID_PACKAGE_NAME: com.example.clean_architecture_sample
+          ANDROID_PACKAGE_NAME: com.mealplanner.cchelper
           GITHUB_SHA: ${{ github.sha }}
         run: bundle exec fastlane distribute
 
