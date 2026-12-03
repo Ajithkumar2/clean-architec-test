@@ -16,6 +16,7 @@ class MealPlannerRemoteDataSourceImpl implements MealPlannerRemoteDataSource {
 
   @override
   Future<List<MealModel>> fetchWeekMeals(DateTime weekStart) async {
+    // TODO(auth): Scope remote meal endpoints by user uid (e.g. /users/$uid/meals?start=...).
     // In a production backend, this would call e.g.:
     // final response = await dio.get('/meal-planner/week?start=${weekStart.toIso8601String()}');
     // Here we provide a clean, production-ready interface matching the existing codebase pattern.
