@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:injectable/injectable.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/meal_model.dart';
@@ -5,8 +6,11 @@ import '../models/meal_model.dart';
 @lazySingleton
 class MealPlannerLocalDataSource {
   final Database db;
+  final FirebaseAuth firebaseAuth;
 
-  MealPlannerLocalDataSource(this.db);
+  MealPlannerLocalDataSource(this.db, this.firebaseAuth);
+
+  String get _currentUserId => firebaseAuth.currentUser?.uid ?? '';
 
   String _formatDate(DateTime d) {
     return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -24,8 +28,8 @@ class MealPlannerLocalDataSource {
 
     final List<Map<String, dynamic>> results = await db.query(
       'meals',
-      where: 'date >= ? AND date <= ?',
-      whereArgs: [startDateStr, endDateStr],
+      where: 'user_id = ? AND date >= ? AND date <= ?',
+      whereArgs: [_currentUserId, startDateStr, endDateStr],
       orderBy: 'date ASC, meal_type ASC',
     );
 
@@ -35,7 +39,10 @@ class MealPlannerLocalDataSource {
   Future<MealModel> updateMeal(MealModel meal) async {
     await db.insert(
       'meals',
-      meal.toDb(),
+      {
+        ...meal.toDb(),
+        'user_id': _currentUserId,
+      },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     return meal;
@@ -44,8 +51,8 @@ class MealPlannerLocalDataSource {
   Future<void> deleteMeal(String mealId) async {
     await db.delete(
       'meals',
-      where: 'id = ?',
-      whereArgs: [mealId],
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [mealId, _currentUserId],
     );
   }
 }

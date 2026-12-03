@@ -86,3 +86,7 @@ class ToggleMealEditMode extends WeekMenuEvent {
 class CancelMealEditEvent extends WeekMenuEvent {
   const CancelMealEditEvent();
 }
+
+class ClearWeekMenuEvent extends WeekMenuEvent {
+  const ClearWeekMenuEvent();
+}

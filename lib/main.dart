@@ -1,4 +1,8 @@
 import 'package:cchelper/core/dio_client.dart';
+import 'package:cchelper/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:cchelper/features/auth/presentation/bloc/auth_event.dart';
+import 'package:cchelper/features/auth/presentation/bloc/auth_state.dart';
+import 'package:cchelper/features/auth/presentation/pages/login_page.dart';
 import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/week_menu_bloc.dart';
 import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/week_menu_event.dart';
 import 'package:cchelper/features/weekly_meal_planner/presentation/pages/account_settings_page.dart';
@@ -11,11 +15,11 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await configureDependencies();
-  locator<DioClient>().init();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await configureDependencies();
+  locator<DioClient>().init();
   runApp(const MyApp());
 }
 
@@ -26,8 +30,11 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<AuthBloc>(
+          create: (_) => locator<AuthBloc>()..add(const AuthCheckRequested()),
+        ),
         BlocProvider<WeekMenuBloc>(
-          create: (_) => locator<WeekMenuBloc>()..add(const LoadWeekMenuEvent()),
+          create: (_) => locator<WeekMenuBloc>(),
         ),
       ],
       child: MaterialApp(
@@ -37,7 +44,56 @@ class MyApp extends StatelessWidget {
           useMaterial3: true,
           colorSchemeSeed: Colors.teal,
         ),
-        home: const MainScreen(),
+        home: BlocConsumer<AuthBloc, AuthState>(
+          listener: (context, state) {
+            if (state is Authenticated) {
+              context.read<WeekMenuBloc>().add(const LoadWeekMenuEvent());
+            } else if (state is Unauthenticated) {
+              context.read<WeekMenuBloc>().add(const ClearWeekMenuEvent());
+            }
+          },
+          buildWhen: (previous, current) {
+            if ((previous is Unauthenticated || previous is AuthError) &&
+                current is AuthLoading) {
+              return false;
+            }
+            return true;
+          },
+          builder: (context, state) {
+            if (state is Authenticated) {
+              return const MainScreen();
+            }
+            if (state is Unauthenticated || state is AuthError) {
+              return const LoginPage();
+            }
+            return const _SplashLoader();
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _SplashLoader extends StatelessWidget {
+  const _SplashLoader();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.restaurant_menu_rounded,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 20),
+            const CircularProgressIndicator(),
+          ],
+        ),
       ),
     );
   }

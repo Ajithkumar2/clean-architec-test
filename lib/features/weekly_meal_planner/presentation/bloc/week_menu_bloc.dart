@@ -29,6 +29,7 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     on<DeleteMealEvent>(_onDeleteMeal);
     on<ToggleMealEditMode>(_onToggleMealEditMode);
     on<CancelMealEditEvent>(_onCancelMealEdit);
+    on<ClearWeekMenuEvent>(_onClearWeekMenu);
   }
 
   DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -266,5 +267,12 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     Emitter<WeekMenuState> emit,
   ) {
     emit(state.copyWith(clearEditingMealId: true));
+  }
+
+  void _onClearWeekMenu(
+    ClearWeekMenuEvent event,
+    Emitter<WeekMenuState> emit,
+  ) {
+    emit(WeekMenuState.initial());
   }
 }
