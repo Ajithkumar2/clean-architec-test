@@ -39,19 +39,39 @@ jobs:
           bundler-cache: true
           working-directory: android
 
+      - name: Restore google-services.json
+        run: echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 --decode > android/app/google-services.json
+
+      - name: Verify google-services.json
+        run: |
+          grep "package_name" android/app/google-services.json
+          echo "Android OAuth clients (client_type 1): $(grep -c '"client_type": 1' android/app/google-services.json)"
+          echo "Web OAuth clients (client_type 3): $(grep -c '"client_type": 3' android/app/google-services.json)"
+
+      - name: Restore keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > ${{ github.workspace }}/android/app/cchelper-release.jks
+
       - name: Write Firebase service account file
         working-directory: android/fastlane
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > firebase-service-account.json
-
-      - name: Decode google-services.json
-        working-directory: android/app
-        run: echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 --decode > google-services.json
 
       - name: Run Fastlane distribute lane
         working-directory: android
         env:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-#          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          #          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           ANDROID_PACKAGE_NAME: com.mealplanner.cchelper
           GITHUB_SHA: ${{ github.sha }}
+          KEYSTORE_PATH: ${{ github.workspace }}/android/app/cchelper-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: bundle exec fastlane distribute
+
+      - name: Commit bumped pubspec.yaml back to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add pubspec.yaml
+          git diff --staged --quiet || git commit -m "ci: bump build number [skip ci]"
+          git push
