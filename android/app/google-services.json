@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "577110800760-grgvnts7gr6c2g6vfb4o40mbn1l4is98.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mealplanner.cchelper",
+            "certificate_hash": "725c46afac25a365a9253481ce79d169fc8ef663"
+          }
+        },
+        {
           "client_id": "577110800760-u9buoao97n0hdp2u0ih5paqdo0u4rlgd.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
