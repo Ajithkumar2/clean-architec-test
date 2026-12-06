@@ -2,6 +2,12 @@ name: Build & Distribute Android (Fastlane)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_notes:
+        description: 'Release notes'
+        required: false
+        default: ''
+        type: string
   push:
     branches:
       - main
@@ -62,6 +68,9 @@ jobs:
           #          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           ANDROID_PACKAGE_NAME: com.mealplanner.cchelper
           GITHUB_SHA: ${{ github.sha }}
+          RELEASE_NOTES: |
+            branch: ${{ github.ref_name }}
+            Release notes: ${{ inputs.release_notes || github.event.head_commit.message || 'N/A' }}
           KEYSTORE_PATH: ${{ github.workspace }}/android/app/cchelper-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
