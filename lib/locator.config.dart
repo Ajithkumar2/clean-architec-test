@@ -12,6 +12,22 @@
 
 import 'package:cchelper/core/di_module.dart' as _i477;
 import 'package:cchelper/core/dio_client.dart' as _i823;
+import 'package:cchelper/features/auth/data/datasources/auth_remote_datasource.dart'
+    as _i592;
+import 'package:cchelper/features/auth/data/repositories/auth_repository_impl.dart'
+    as _i447;
+import 'package:cchelper/features/auth/domain/repositories/auth_repository.dart'
+    as _i117;
+import 'package:cchelper/features/auth/domain/usecases/get_current_user_usecase.dart'
+    as _i823;
+import 'package:cchelper/features/auth/domain/usecases/sign_in_with_google_usecase.dart'
+    as _i161;
+import 'package:cchelper/features/auth/domain/usecases/sign_out_usecase.dart'
+    as _i695;
+import 'package:cchelper/features/auth/domain/usecases/watch_auth_state_usecase.dart'
+    as _i361;
+import 'package:cchelper/features/auth/presentation/bloc/auth_bloc.dart'
+    as _i571;
 import 'package:cchelper/features/post/data/datasource/post_local_datasource.dart'
     as _i108;
 import 'package:cchelper/features/post/data/datasource/post_remote_datasource.dart'
@@ -35,10 +51,8 @@ import 'package:cchelper/features/users/domain/usecases/user_use_case.dart'
     as _i791;
 import 'package:cchelper/features/users/presentation/bloc/user_bloc.dart'
     as _i1002;
-import 'package:cchelper/features/weekly_meal_planner/data/datasources/meal_planner_local_datasource.dart'
-    as _i663;
-import 'package:cchelper/features/weekly_meal_planner/data/datasources/meal_planner_remote_datasource.dart'
-    as _i72;
+import 'package:cchelper/features/weekly_meal_planner/data/datasources/meal_remote_datasource.dart'
+    as _i1017;
 import 'package:cchelper/features/weekly_meal_planner/data/repositories/meal_planner_repository_impl.dart'
     as _i419;
 import 'package:cchelper/features/weekly_meal_planner/domain/repositories/meal_planner_repository.dart'
@@ -51,8 +65,11 @@ import 'package:cchelper/features/weekly_meal_planner/domain/usecases/update_mea
     as _i619;
 import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/week_menu_bloc.dart'
     as _i138;
+import 'package:cloud_firestore/cloud_firestore.dart' as _i974;
 import 'package:dio/dio.dart' as _i361;
+import 'package:firebase_auth/firebase_auth.dart' as _i59;
 import 'package:get_it/get_it.dart' as _i174;
+import 'package:google_sign_in/google_sign_in.dart' as _i116;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:sqflite/sqflite.dart' as _i779;
 
@@ -65,18 +82,12 @@ extension GetItInjectableX on _i174.GetIt {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     final registerModule = _$RegisterModule();
     gh.lazySingleton<_i361.Dio>(() => registerModule.dio);
+    gh.lazySingleton<_i59.FirebaseAuth>(() => registerModule.firebaseAuth);
+    gh.lazySingleton<_i116.GoogleSignIn>(() => registerModule.googleSignIn);
+    gh.lazySingleton<_i974.FirebaseFirestore>(() => registerModule.firestore);
     gh.lazySingleton<_i823.DioClient>(() => _i823.DioClient());
-    gh.lazySingleton<_i72.MealPlannerRemoteDataSource>(
-      () => _i72.MealPlannerRemoteDataSourceImpl(gh<_i361.Dio>()),
-    );
     gh.lazySingleton<_i514.PostRemoteDatasource>(
       () => _i514.PostRemoteDatasourceImpl(gh<_i361.Dio>()),
-    );
-    gh.lazySingleton<_i951.UsersRemoteDatasource>(
-      () => _i951.UsersRemoteDatasourceImpl(gh<_i361.Dio>()),
-    );
-    gh.lazySingleton<_i331.UserRepository>(
-      () => _i193.UserRepoImpl(gh<_i951.UsersRemoteDatasource>()),
     );
     gh.lazySingleton<_i108.PostLocalDataSource>(
       () => _i108.PostLocalDataSource(gh<_i779.Database>()),
@@ -84,20 +95,40 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i726.UserLocalDatasource>(
       () => _i726.UserLocalDatasource(gh<_i779.Database>()),
     );
-    gh.lazySingleton<_i663.MealPlannerLocalDataSource>(
-      () => _i663.MealPlannerLocalDataSource(gh<_i779.Database>()),
+    gh.lazySingleton<_i951.UsersRemoteDatasource>(
+      () => _i951.UsersRemoteDatasourceImpl(gh<_i361.Dio>()),
     );
-    gh.lazySingleton<_i136.PostRepository>(
-      () => _i957.PostRepositoryImpl(gh<_i514.PostRemoteDatasource>()),
+    gh.lazySingleton<_i331.UserRepository>(
+      () => _i193.UserRepoImpl(gh<_i951.UsersRemoteDatasource>()),
     );
-    gh.lazySingleton<_i658.MealPlannerRepository>(
-      () => _i419.MealPlannerRepositoryImpl(
-        gh<_i663.MealPlannerLocalDataSource>(),
-        gh<_i72.MealPlannerRemoteDataSource>(),
+    gh.lazySingleton<_i592.AuthRemoteDataSource>(
+      () => _i592.AuthRemoteDataSourceImpl(
+        gh<_i59.FirebaseAuth>(),
+        gh<_i116.GoogleSignIn>(),
+        gh<_i974.FirebaseFirestore>(),
       ),
     );
     gh.lazySingleton<_i791.UserUseCase>(
       () => _i791.UserUseCase(gh<_i331.UserRepository>()),
+    );
+    gh.lazySingleton<_i136.PostRepository>(
+      () => _i957.PostRepositoryImpl(gh<_i514.PostRemoteDatasource>()),
+    );
+    gh.factory<_i1002.UserBloc>(() => _i1002.UserBloc(gh<_i791.UserUseCase>()));
+    gh.lazySingleton<_i479.GetPostsUseCase>(
+      () => _i479.GetPostsUseCase(gh<_i136.PostRepository>()),
+    );
+    gh.lazySingleton<_i117.AuthRepository>(
+      () => _i447.AuthRepositoryImpl(gh<_i592.AuthRemoteDataSource>()),
+    );
+    gh.lazySingleton<_i1017.MealRemoteDataSource>(
+      () => _i1017.MealRemoteDataSourceImpl(
+        gh<_i974.FirebaseFirestore>(),
+        gh<_i117.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i658.MealPlannerRepository>(
+      () => _i419.MealPlannerRepositoryImpl(gh<_i1017.MealRemoteDataSource>()),
     );
     gh.lazySingleton<_i740.DeleteMealUseCase>(
       () => _i740.DeleteMealUseCase(gh<_i658.MealPlannerRepository>()),
@@ -108,18 +139,34 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i619.UpdateMealUseCase>(
       () => _i619.UpdateMealUseCase(gh<_i658.MealPlannerRepository>()),
     );
-    gh.lazySingleton<_i479.GetPostsUseCase>(
-      () => _i479.GetPostsUseCase(gh<_i136.PostRepository>()),
-    );
-    gh.factory<_i1002.UserBloc>(() => _i1002.UserBloc(gh<_i791.UserUseCase>()));
     gh.factory<_i1021.PostBloc>(
       () => _i1021.PostBloc(gh<_i479.GetPostsUseCase>()),
+    );
+    gh.lazySingleton<_i823.GetCurrentUser>(
+      () => _i823.GetCurrentUser(gh<_i117.AuthRepository>()),
+    );
+    gh.lazySingleton<_i161.SignInWithGoogle>(
+      () => _i161.SignInWithGoogle(gh<_i117.AuthRepository>()),
+    );
+    gh.lazySingleton<_i695.SignOut>(
+      () => _i695.SignOut(gh<_i117.AuthRepository>()),
+    );
+    gh.lazySingleton<_i361.WatchAuthState>(
+      () => _i361.WatchAuthState(gh<_i117.AuthRepository>()),
     );
     gh.factory<_i138.WeekMenuBloc>(
       () => _i138.WeekMenuBloc(
         getWeekMenuUseCase: gh<_i389.GetWeekMenuUseCase>(),
         updateMealUseCase: gh<_i619.UpdateMealUseCase>(),
         deleteMealUseCase: gh<_i740.DeleteMealUseCase>(),
+      ),
+    );
+    gh.factory<_i571.AuthBloc>(
+      () => _i571.AuthBloc(
+        signInWithGoogle: gh<_i161.SignInWithGoogle>(),
+        signOut: gh<_i695.SignOut>(),
+        getCurrentUser: gh<_i823.GetCurrentUser>(),
+        watchAuthState: gh<_i361.WatchAuthState>(),
       ),
     );
     return this;

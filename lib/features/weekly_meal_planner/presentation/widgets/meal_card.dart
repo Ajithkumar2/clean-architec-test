@@ -182,7 +182,7 @@ class _MealCardState extends State<MealCard> {
               child: Text(
                 widget.meal.name.isNotEmpty ? widget.meal.name : 'Unnamed Meal',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.normal,
                   letterSpacing: 0.1,
                 ),
               ),

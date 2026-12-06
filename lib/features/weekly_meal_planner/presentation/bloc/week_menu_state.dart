@@ -27,19 +27,13 @@ class WeekMenuState extends Equatable {
     final normalizedToday = DateTime(today.year, today.month, today.day);
     // Find Monday of the current week (weekday: Mon=1, ..., Sun=7)
     final monday = normalizedToday.subtract(Duration(days: normalizedToday.weekday - DateTime.monday));
-    final weekDates = List.generate(5, (index) => monday.add(Duration(days: index)));
-
-    // If today is Mon-Fri, select today; otherwise select Monday
-    DateTime initialSelected = monday;
-    if (normalizedToday.weekday >= DateTime.monday && normalizedToday.weekday <= DateTime.friday) {
-      initialSelected = normalizedToday;
-    }
+    final weekDates = List.generate(7, (index) => monday.add(Duration(days: index)));
 
     return WeekMenuState(
       status: WeekMenuStatus.initial,
       currentWeekStart: monday,
       weekDates: weekDates,
-      selectedDate: initialSelected,
+      selectedDate: normalizedToday,
       weeklyMenus: const {},
       errorMessage: null,
       editingMealId: null,

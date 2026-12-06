@@ -1,4 +1,5 @@
 import 'package:cchelper/core/dio_client.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cchelper/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:cchelper/features/auth/presentation/bloc/auth_event.dart';
 import 'package:cchelper/features/auth/presentation/bloc/auth_state.dart';
@@ -17,6 +18,10 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
+  );
+  FirebaseFirestore.instance.settings = const Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
   );
   await configureDependencies();
   locator<DioClient>().init();
