@@ -39,12 +39,14 @@ platform :android do
     build_apk
 
     short_sha = ENV["GITHUB_SHA"].to_s.slice(0, 7)
+    custom_notes = ENV["RELEASE_NOTES"].to_s.strip
+    release_notes = custom_notes.empty? ? "v#{lane_context[:VERSION_NAME]}+#{lane_context[:BUILD_NUMBER]} - #{short_sha}" : custom_notes
 
     firebase_app_distribution(
       app: ENV["FIREBASE_APP_ID"],
       service_credentials_file: "fastlane/firebase-service-account.json",
       groups: "cchelper-testers",
-      release_notes: "v#{lane_context[:VERSION_NAME]}+#{lane_context[:BUILD_NUMBER]} - #{short_sha}",
+      release_notes: release_notes,
       apk_path: "../build/app/outputs/flutter-apk/app-release.apk"
     )
 
