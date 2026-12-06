@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/meal.dart';
 import '../../domain/entities/meal_type.dart';
 
@@ -58,11 +59,47 @@ class MealModel extends Meal {
   Map<String, dynamic> toDb() {
     return {
       'id': id,
-      'date': '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+      'date': _formatDate(date),
       'meal_type': type.name,
       'name': name,
       'reference_url': referenceUrl,
       'notes': notes,
     };
+  }
+
+  factory MealModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? <String, dynamic>{};
+    return MealModel(
+      id: doc.id,
+      date: DateTime.parse(data['date'] as String),
+      type: MealType.fromString(data['mealType'] as String? ?? 'breakfast'),
+      name: data['name'] as String? ?? '',
+      referenceUrl: data['referenceUrl'] as String?,
+      notes: data['notes'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toFirestore({required bool isCreate}) {
+    final trimmedUrl = referenceUrl?.trim();
+    final normalizedUrl =
+        (type == MealType.snack || trimmedUrl == null || trimmedUrl.isEmpty)
+            ? null
+            : trimmedUrl;
+    final map = <String, dynamic>{
+      'name': name,
+      'referenceUrl': normalizedUrl,
+      'notes': notes,
+      'mealType': type.name,
+      'date': _formatDate(date),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (isCreate) {
+      map['createdAt'] = FieldValue.serverTimestamp();
+    }
+    return map;
+  }
+
+  static String _formatDate(DateTime d) {
+    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 }

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:injectable/injectable.dart';
@@ -14,9 +15,14 @@ abstract class AuthRemoteDataSource {
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final FirebaseAuth _firebaseAuth;
   final GoogleSignIn _googleSignIn;
+  final FirebaseFirestore _firestore;
   Future<void>? _initFuture;
 
-  AuthRemoteDataSourceImpl(this._firebaseAuth, this._googleSignIn);
+  AuthRemoteDataSourceImpl(
+    this._firebaseAuth,
+    this._googleSignIn,
+    this._firestore,
+  );
 
   Future<void> _ensureInitialized() {
     return _initFuture ??= _googleSignIn.initialize();
@@ -53,7 +59,24 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     }
 
+    await _upsertUserProfile(user);
+
     return UserModel.fromFirebaseUser(user);
+  }
+
+  Future<void> _upsertUserProfile(User user) async {
+    final userRef = _firestore.collection('users').doc(user.uid);
+    final snapshot = await userRef.get();
+    final data = <String, dynamic>{
+      'displayName': user.displayName,
+      'email': user.email,
+      'photoUrl': user.photoURL,
+      'lastLoginAt': FieldValue.serverTimestamp(),
+    };
+    if (!snapshot.exists) {
+      data['createdAt'] = FieldValue.serverTimestamp();
+    }
+    await userRef.set(data, SetOptions(merge: true));
   }
 
   @override

@@ -72,13 +72,13 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
       state.currentWeekStart.add(Duration(days: event.deltaWeeks * 7)),
     );
     final newWeekDates = List.generate(
-      5,
+      7,
       (index) => newWeekStart.add(Duration(days: index)),
     );
 
-    // Keep the same day of week index (0 = Mon, 4 = Fri)
+    // Keep the same day of week index (0 = Mon, 6 = Sun)
     int currentDayIndex = state.selectedDate.difference(state.currentWeekStart).inDays;
-    if (currentDayIndex < 0 || currentDayIndex > 4) {
+    if (currentDayIndex < 0 || currentDayIndex > 6) {
       currentDayIndex = 0;
     }
     final newSelectedDate = newWeekStart.add(Duration(days: currentDayIndex));
@@ -124,7 +124,7 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
       Duration(days: normalizedDate.weekday - DateTime.monday),
     );
     final newWeekDates = List.generate(
-      5,
+      7,
       (index) => monday.add(Duration(days: index)),
     );
 
@@ -147,36 +147,42 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     AddMealEvent event,
     Emitter<WeekMenuState> emit,
   ) async {
+    final previousMenus = state.weeklyMenus;
+    final previousEditingMealId = state.editingMealId;
+
+    final mealDate = _normalizeDate(event.meal.date);
+    final existingDayMenu =
+        state.weeklyMenus[mealDate] ?? DayMenu(date: mealDate, meals: const []);
+
+    final exists = existingDayMenu.meals.any((m) => m.id == event.meal.id);
+    final List<Meal> updatedMeals = exists
+        ? existingDayMenu.meals
+            .map((m) => m.id == event.meal.id ? event.meal : m)
+            .toList()
+        : (List<Meal>.from(existingDayMenu.meals)..add(event.meal));
+
+    final updatedDayMenu = existingDayMenu.copyWith(meals: updatedMeals);
+    final updatedWeeklyMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus);
+    updatedWeeklyMenus[mealDate] = updatedDayMenu;
+
+    emit(state.copyWith(
+      weeklyMenus: updatedWeeklyMenus,
+      errorMessage: null,
+      editingMealId: event.meal.id,
+    ));
+
     final result = await updateMealUseCase(event.meal);
 
     result.fold(
       (failure) {
         emit(state.copyWith(
+          weeklyMenus: previousMenus,
+          editingMealId: previousEditingMealId,
+          clearEditingMealId: previousEditingMealId == null,
           errorMessage: 'Failed to add meal. Please try again.',
         ));
       },
-      (addedMeal) {
-        final mealDate = _normalizeDate(addedMeal.date);
-        final existingDayMenu = state.weeklyMenus[mealDate] ?? DayMenu(date: mealDate, meals: const []);
-
-        final exists = existingDayMenu.meals.any((m) => m.id == addedMeal.id);
-        final List<Meal> updatedMeals;
-        if (exists) {
-          updatedMeals = existingDayMenu.meals.map((m) => m.id == addedMeal.id ? addedMeal : m).toList();
-        } else {
-          updatedMeals = List<Meal>.from(existingDayMenu.meals)..add(addedMeal);
-        }
-
-        final updatedDayMenu = existingDayMenu.copyWith(meals: updatedMeals);
-        final updatedWeeklyMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus);
-        updatedWeeklyMenus[mealDate] = updatedDayMenu;
-
-        emit(state.copyWith(
-          weeklyMenus: updatedWeeklyMenus,
-          errorMessage: null,
-          editingMealId: addedMeal.id,
-        ));
-      },
+      (_) {},
     );
   }
 
@@ -184,38 +190,42 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     UpdateMealEvent event,
     Emitter<WeekMenuState> emit,
   ) async {
+    final previousMenus = state.weeklyMenus;
+    final previousEditingMealId = state.editingMealId;
+
+    final mealDate = _normalizeDate(event.meal.date);
+    final existingDayMenu =
+        state.weeklyMenus[mealDate] ?? DayMenu(date: mealDate, meals: const []);
+
+    final exists = existingDayMenu.meals.any((m) => m.id == event.meal.id);
+    final List<Meal> updatedMeals = exists
+        ? existingDayMenu.meals
+            .map((meal) => meal.id == event.meal.id ? event.meal : meal)
+            .toList()
+        : (List<Meal>.from(existingDayMenu.meals)..add(event.meal));
+
+    final updatedDayMenu = existingDayMenu.copyWith(meals: updatedMeals);
+    final updatedWeeklyMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus);
+    updatedWeeklyMenus[mealDate] = updatedDayMenu;
+
+    emit(state.copyWith(
+      weeklyMenus: updatedWeeklyMenus,
+      errorMessage: null,
+      clearEditingMealId: state.editingMealId == event.meal.id,
+    ));
+
     final result = await updateMealUseCase(event.meal);
 
     result.fold(
       (failure) {
         emit(state.copyWith(
+          weeklyMenus: previousMenus,
+          editingMealId: previousEditingMealId,
+          clearEditingMealId: previousEditingMealId == null,
           errorMessage: 'Failed to update meal. Please try again.',
         ));
       },
-      (updatedMeal) {
-        final mealDate = _normalizeDate(updatedMeal.date);
-        final existingDayMenu = state.weeklyMenus[mealDate] ?? DayMenu(date: mealDate, meals: const []);
-
-        final exists = existingDayMenu.meals.any((m) => m.id == updatedMeal.id);
-        final List<Meal> updatedMeals;
-        if (exists) {
-          updatedMeals = existingDayMenu.meals.map((meal) {
-            return meal.id == updatedMeal.id ? updatedMeal : meal;
-          }).toList();
-        } else {
-          updatedMeals = List<Meal>.from(existingDayMenu.meals)..add(updatedMeal);
-        }
-
-        final updatedDayMenu = existingDayMenu.copyWith(meals: updatedMeals);
-        final updatedWeeklyMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus);
-        updatedWeeklyMenus[mealDate] = updatedDayMenu;
-
-        emit(state.copyWith(
-          weeklyMenus: updatedWeeklyMenus,
-          errorMessage: null,
-          clearEditingMealId: state.editingMealId == updatedMeal.id,
-        ));
-      },
+      (_) {},
     );
   }
 
@@ -223,31 +233,38 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     DeleteMealEvent event,
     Emitter<WeekMenuState> emit,
   ) async {
+    final previousMenus = state.weeklyMenus;
+    final previousEditingMealId = state.editingMealId;
+
+    final mealDate = _normalizeDate(event.date);
+    final existingDayMenu = state.weeklyMenus[mealDate];
+
+    if (existingDayMenu != null) {
+      final updatedMeals =
+          existingDayMenu.meals.where((m) => m.id != event.mealId).toList();
+      final updatedDayMenu = existingDayMenu.copyWith(meals: updatedMeals);
+      final updatedWeeklyMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus);
+      updatedWeeklyMenus[mealDate] = updatedDayMenu;
+
+      emit(state.copyWith(
+        weeklyMenus: updatedWeeklyMenus,
+        errorMessage: null,
+        clearEditingMealId: state.editingMealId == event.mealId,
+      ));
+    }
+
     final result = await deleteMealUseCase(event.mealId);
 
     result.fold(
       (failure) {
         emit(state.copyWith(
+          weeklyMenus: previousMenus,
+          editingMealId: previousEditingMealId,
+          clearEditingMealId: previousEditingMealId == null,
           errorMessage: 'Failed to delete meal. Please try again.',
         ));
       },
-      (_) {
-        final mealDate = _normalizeDate(event.date);
-        final existingDayMenu = state.weeklyMenus[mealDate];
-
-        if (existingDayMenu != null) {
-          final updatedMeals = existingDayMenu.meals.where((m) => m.id != event.mealId).toList();
-          final updatedDayMenu = existingDayMenu.copyWith(meals: updatedMeals);
-          final updatedWeeklyMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus);
-          updatedWeeklyMenus[mealDate] = updatedDayMenu;
-
-          emit(state.copyWith(
-            weeklyMenus: updatedWeeklyMenus,
-            errorMessage: null,
-            clearEditingMealId: state.editingMealId == event.mealId,
-          ));
-        }
-      },
+      (_) {},
     );
   }
 

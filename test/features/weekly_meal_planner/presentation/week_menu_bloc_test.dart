@@ -69,12 +69,26 @@ void main() {
   );
 
   group('WeekMenuBloc', () {
-    test('initial state has 5 weekDates (Mon-Fri) and initial status', () {
+    test('initial state has 7 weekDates (Mon-Sun) and initial status', () {
       final bloc = buildBloc();
       expect(bloc.state.status, WeekMenuStatus.initial);
-      expect(bloc.state.weekDates.length, 5);
+      expect(bloc.state.weekDates.length, 7);
       expect(bloc.state.currentWeekStart.weekday, DateTime.monday);
+      expect(bloc.state.weekDates.last.weekday, DateTime.sunday);
       expect(bloc.state.editingMealId, isNull);
+    });
+
+    test('WeekMenuState.initial selects Saturday or Sunday when today is a weekend', () {
+      final saturday = DateTime(2026, 9, 19);
+      final sunday = DateTime(2026, 9, 20);
+
+      final satState = WeekMenuState.initial(now: saturday);
+      expect(satState.weekDates.length, 7);
+      expect(satState.selectedDate, saturday);
+
+      final sunState = WeekMenuState.initial(now: sunday);
+      expect(sunState.weekDates.length, 7);
+      expect(sunState.selectedDate, sunday);
     });
 
     blocTest<WeekMenuBloc, WeekMenuState>(
@@ -131,7 +145,7 @@ void main() {
     );
 
     blocTest<WeekMenuBloc, WeekMenuState>(
-      'WeekChangedEvent recalculates Mon-Fri range and updates currentWeekStart',
+      'WeekChangedEvent recalculates Mon-Sun range and updates currentWeekStart',
       build: () {
         fakeRepo.data = {};
         return buildBloc();
@@ -141,7 +155,33 @@ void main() {
         // Monday for Sept 23, 2026 is Sept 21, 2026
         expect(bloc.state.currentWeekStart, DateTime(2026, 9, 21));
         expect(bloc.state.selectedDate, DateTime(2026, 9, 23));
-        expect(bloc.state.weekDates.length, 5);
+        expect(bloc.state.weekDates.length, 7);
+        expect(bloc.state.weekDates.last, DateTime(2026, 9, 27));
+      },
+    );
+
+    blocTest<WeekMenuBloc, WeekMenuState>(
+      'ShiftWeekEvent preserves weekend selection when shifting weeks',
+      build: () {
+        fakeRepo.data = {};
+        return buildBloc();
+      },
+      seed: () {
+        final weekDates = List.generate(7, (i) => monday.add(Duration(days: i)));
+        return WeekMenuState(
+          status: WeekMenuStatus.loaded,
+          currentWeekStart: monday,
+          weekDates: weekDates,
+          selectedDate: monday.add(const Duration(days: 5)), // Saturday
+          weeklyMenus: const {},
+        );
+      },
+      act: (bloc) => bloc.add(const ShiftWeekEvent(1)),
+      verify: (bloc) {
+        final nextMonday = monday.add(const Duration(days: 7));
+        expect(bloc.state.currentWeekStart, nextMonday);
+        expect(bloc.state.weekDates.length, 7);
+        expect(bloc.state.selectedDate, nextMonday.add(const Duration(days: 5)));
       },
     );
 

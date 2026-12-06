@@ -36,7 +36,7 @@ class _DateSelectorData {
 class WeekDateSelector extends StatelessWidget {
   const WeekDateSelector({super.key});
 
-  static const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  static const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _monthNames = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
@@ -140,22 +140,32 @@ class WeekDateSelector extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                // Mon-Fri date chips
+                // Mon-Sun date chips
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: List.generate(weekDates.length, (index) {
                     final date = weekDates[index];
                     final isSelected = date.year == selectedDate.year &&
                         date.month == selectedDate.month &&
                         date.day == selectedDate.day;
+                    final isWeekend = date.weekday == DateTime.saturday ||
+                        date.weekday == DateTime.sunday;
 
-                    return _DateChip(
-                      dayName: _dayNames[index],
-                      dayNumber: '${date.day}',
-                      isSelected: isSelected,
-                      onTap: () {
-                        context.read<WeekMenuBloc>().add(SelectDateEvent(date));
-                      },
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: index == 0 ? 0 : 2,
+                          right: index == weekDates.length - 1 ? 0 : 2,
+                        ),
+                        child: _DateChip(
+                          dayName: _dayNames[date.weekday - 1],
+                          dayNumber: '${date.day}',
+                          isSelected: isSelected,
+                          isWeekend: isWeekend,
+                          onTap: () {
+                            context.read<WeekMenuBloc>().add(SelectDateEvent(date));
+                          },
+                        ),
+                      ),
                     );
                   }),
                 ),
@@ -172,19 +182,45 @@ class _DateChip extends StatelessWidget {
   final String dayName;
   final String dayNumber;
   final bool isSelected;
+  final bool isWeekend;
   final VoidCallback onTap;
 
   const _DateChip({
     required this.dayName,
     required this.dayNumber,
     required this.isSelected,
+    required this.isWeekend,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
+    final weekendAccent = Colors.orange.shade700;
+
+    final Color backgroundColor;
+    final Color borderColor;
+    final Color dayNameColor;
+    final Color dayNumberColor;
+
+    if (isSelected) {
+      backgroundColor = isWeekend ? weekendAccent : primaryColor;
+      borderColor = isWeekend ? Colors.orange.shade800 : primaryColor;
+      dayNameColor = isWeekend ? Colors.white : theme.colorScheme.onPrimary;
+      dayNumberColor = isWeekend ? Colors.white : theme.colorScheme.onPrimary;
+    } else if (isWeekend) {
+      backgroundColor = Colors.orange.withValues(alpha: isDark ? 0.2 : 0.14);
+      borderColor = Colors.orange.shade400.withValues(alpha: 0.75);
+      dayNameColor = isDark ? Colors.orange.shade200 : Colors.orange.shade800;
+      dayNumberColor = isDark ? Colors.orange.shade100 : Colors.orange.shade900;
+    } else {
+      backgroundColor = theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3);
+      borderColor = theme.colorScheme.outlineVariant;
+      dayNameColor = theme.colorScheme.onSurfaceVariant;
+      dayNumberColor = theme.colorScheme.onSurface;
+    }
 
     return InkWell(
       onTap: onTap,
@@ -192,18 +228,19 @@ class _DateChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? primaryColor : theme.colorScheme.surfaceVariant.withOpacity(0.3),
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? primaryColor : theme.colorScheme.outlineVariant,
+            color: borderColor,
             width: isSelected ? 2 : 1,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: primaryColor.withOpacity(0.3),
+                    color: (isWeekend ? weekendAccent : primaryColor).withValues(alpha: 0.3),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -213,21 +250,27 @@ class _DateChip extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              dayName,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                dayName,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected || isWeekend ? FontWeight.bold : FontWeight.w500,
+                  color: dayNameColor,
+                ),
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              dayNumber,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                dayNumber,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: dayNumberColor,
+                ),
               ),
             ),
           ],
