@@ -5,15 +5,22 @@ import 'package:injectable/injectable.dart';
 
 import '../../domain/entities/day_menu.dart';
 import '../../domain/entities/meal.dart';
+import '../../domain/entities/meal_type.dart';
+import '../../domain/entities/suggested_meal.dart';
 import '../../domain/repositories/meal_planner_repository.dart';
 import '../datasources/meal_remote_datasource.dart';
+import '../datasources/suggested_meal_remote_datasource.dart';
 import '../models/meal_model.dart';
 
 @LazySingleton(as: MealPlannerRepository)
 class MealPlannerRepositoryImpl implements MealPlannerRepository {
   final MealRemoteDataSource remoteDataSource;
+  final SuggestedMealRemoteDataSource suggestedMealRemoteDataSource;
 
-  MealPlannerRepositoryImpl(this.remoteDataSource);
+  MealPlannerRepositoryImpl(
+    this.remoteDataSource,
+    this.suggestedMealRemoteDataSource,
+  );
 
   DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -23,9 +30,9 @@ class MealPlannerRepositoryImpl implements MealPlannerRepository {
       final monday = _normalizeDate(weekStart);
       final List<MealModel> meals = await remoteDataSource.getMealsForWeek(monday);
 
-      // Group meals by normalized date for Mon - Sun
+      // Group meals by normalized date for Mon - Fri
       final Map<DateTime, List<Meal>> grouped = {};
-      for (int i = 0; i < 7; i++) {
+      for (int i = 0; i < 5; i++) {
         final date = monday.add(Duration(days: i));
         grouped[date] = [];
       }
@@ -77,6 +84,63 @@ class MealPlannerRepositoryImpl implements MealPlannerRepository {
     try {
       await remoteDataSource.deleteMeal(mealId);
       return const Right(null);
+    } on AuthFailure catch (e) {
+      return Left(e);
+    } on FirebaseException catch (e) {
+      return Left(_mapFirebaseException(e));
+    } catch (_) {
+      return Left(UnknownFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<Meal>>> getAllUserMeals() async {
+    try {
+      final meals = await remoteDataSource.getAllUserMeals();
+      return Right(meals);
+    } on AuthFailure catch (e) {
+      return Left(e);
+    } on FirebaseException catch (e) {
+      return Left(_mapFirebaseException(e));
+    } catch (_) {
+      return Left(UnknownFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<SuggestedMeal>>> getSuggestedMeals() async {
+    try {
+      final meals = await suggestedMealRemoteDataSource.getSuggestedMeals();
+      return Right(meals);
+    } on AuthFailure catch (e) {
+      return Left(e);
+    } on FirebaseException catch (e) {
+      return Left(_mapFirebaseException(e));
+    } catch (_) {
+      return Left(UnknownFailure());
+    }
+  }
+
+  @override
+  Future<Either<Failure, Meal>> addSuggestedMealToPlan(
+    SuggestedMeal suggestedMeal,
+    DateTime date,
+  ) async {
+    try {
+      final normalizedDate = _normalizeDate(date);
+      final dateStr =
+          '${normalizedDate.year.toString().padLeft(4, '0')}-${normalizedDate.month.toString().padLeft(2, '0')}-${normalizedDate.day.toString().padLeft(2, '0')}';
+      final isSnack = suggestedMeal.mealType == MealType.snack;
+      final mealModel = MealModel(
+        id: '${dateStr}_${suggestedMeal.mealType.name}_${DateTime.now().millisecondsSinceEpoch}',
+        date: normalizedDate,
+        type: suggestedMeal.mealType,
+        name: suggestedMeal.name,
+        referenceUrl: isSnack ? null : suggestedMeal.referenceUrl,
+        notes: suggestedMeal.notes,
+      );
+      final added = await remoteDataSource.updateMeal(mealModel);
+      return Right(added);
     } on AuthFailure catch (e) {
       return Left(e);
     } on FirebaseException catch (e) {

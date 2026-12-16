@@ -1,6 +1,8 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/router/app_router.dart';
 import '../../../../locator.dart';
 import '../../domain/entities/meal_type.dart';
 import '../bloc/week_menu_bloc.dart';
@@ -9,6 +11,7 @@ import '../bloc/week_menu_state.dart';
 import '../widgets/meal_type_section.dart';
 import '../widgets/week_date_selector.dart';
 
+@RoutePage()
 class WeeklyMealPlannerPage extends StatelessWidget {
   final bool showAppBar;
 
@@ -24,6 +27,15 @@ class WeeklyMealPlannerPage extends StatelessWidget {
           ? AppBar(
               title: const Text('Weekly Meal Planner'),
               elevation: 0,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.restaurant_menu_rounded),
+                  tooltip: 'Meal Library',
+                  onPressed: () {
+                    context.router.push(const MealLibraryRoute());
+                  },
+                ),
+              ],
             )
           : null,
       body: const _WeeklyMealPlannerView(),

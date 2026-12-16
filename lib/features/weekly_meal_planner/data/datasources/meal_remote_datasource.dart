@@ -6,6 +6,7 @@ import '../models/meal_model.dart';
 
 abstract class MealRemoteDataSource {
   Future<List<MealModel>> getMealsForWeek(DateTime weekStart);
+  Future<List<MealModel>> getAllUserMeals();
   Future<MealModel> updateMeal(MealModel meal);
   Future<void> deleteMeal(String mealId);
 }
@@ -56,14 +57,26 @@ class MealRemoteDataSourceImpl implements MealRemoteDataSource {
   }
 
   @override
+  Future<List<MealModel>> getAllUserMeals() async {
+    final uid = await _requireUid();
+    final snapshot = await _mealsCollection(uid)
+        .orderBy('date', descending: true)
+        .limit(100)
+        .get();
+
+    return snapshot.docs.map(MealModel.fromFirestore).toList();
+  }
+
+  @override
   Future<MealModel> updateMeal(MealModel meal) async {
     final uid = await _requireUid();
     final docRef = _mealsCollection(uid).doc(meal.id);
     final existing = await docRef.get();
-    final isCreate = !existing.exists;
+    final needsCreatedAt =
+        !existing.exists || existing.data()?['createdAt'] == null;
 
     await docRef.set(
-      meal.toFirestore(isCreate: isCreate),
+      meal.toFirestore(isCreate: needsCreatedAt),
       SetOptions(merge: true),
     );
     return meal;

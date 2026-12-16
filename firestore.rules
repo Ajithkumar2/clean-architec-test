@@ -1,0 +1,211 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {uid} (matches Firebase Auth UID)
+// Fields:
+//   - displayName: string or null (optional, max 100 chars) - User display name
+//   - email: string or null (optional, valid email, max 254 chars) - User email (PII)
+//   - photoUrl: string or null (optional, valid http/https URL, max 2048 chars) - Profile photo URL
+//   - createdAt: timestamp (required, immutable) - Account creation timestamp
+//   - lastLoginAt: timestamp (required) - Most recent sign-in timestamp
+//
+// Subcollection: users/{uid}/meals
+// Document ID: {mealId}
+// Fields:
+//   - name: string (required, 1..200 chars) - Meal name
+//   - referenceUrl: string or null (optional/nullable, valid http/https URL, max 2048 chars) - Recipe/reference URL
+//   - notes: string (required, 0..2000 chars) - Meal notes
+//   - mealType: string (required, one of ['breakfast', 'lunch', 'dinner', 'snack']) - Meal category
+//   - date: timestamp or string (required, timestamp or 'YYYY-MM-DD' format) - Scheduled meal date
+//   - createdAt: timestamp (required, immutable) - Meal creation timestamp
+//   - updatedAt: timestamp (required) - Meal last-updated timestamp
+//
+// Collection: suggested_meals
+// Document ID: {id}
+// Access: Read-only for authenticated users (no PII; managed via Admin SDK/console)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path resource
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Validate that all required fields exist in the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the incoming document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate that createdAt is immutable if already present, or allow backfilling on legacy docs
+    function isCreatedAtUnchangedOrBackfilled() {
+      return !('createdAt' in resource.data) ||
+        areImmutableFieldsUnchanged(['createdAt']);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate an optional/nullable string field within length bounds
+    function isValidNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate an optional/nullable URL field
+    function isValidNullableUrl(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidUrl(data[field]);
+    }
+
+    // Validate an optional/nullable email field
+    function isValidNullableEmail(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidEmail(data[field]);
+    }
+
+    // Validate allowed MealType enum values
+    function isValidMealType(mealType) {
+      return mealType is string &&
+        mealType in ['breakfast', 'lunch', 'dinner', 'snack'];
+    }
+
+    // Validate meal date (Firestore timestamp or YYYY-MM-DD string)
+    function isValidMealDate(dateVal) {
+      return dateVal is timestamp ||
+        (dateVal is string && dateVal.matches("^\\d{4}-\\d{2}-\\d{2}$"));
+    }
+
+    // ===============================================================
+    // Domain Validators (Applied to BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields([
+               'displayName',
+               'email',
+               'photoUrl',
+               'createdAt',
+               'lastLoginAt'
+             ]) &&
+             hasRequiredFields(['createdAt', 'lastLoginAt']) &&
+             isValidNullableString(data, 'displayName', 0, 100) &&
+             isValidNullableEmail(data, 'email') &&
+             isValidNullableUrl(data, 'photoUrl') &&
+             data.createdAt is timestamp &&
+             data.lastLoginAt is timestamp;
+    }
+
+    function isValidMeal(data) {
+      return hasOnlyAllowedFields([
+               'name',
+               'referenceUrl',
+               'notes',
+               'mealType',
+               'date',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'name',
+               'notes',
+               'mealType',
+               'date',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 200 &&
+             isValidNullableUrl(data, 'referenceUrl') &&
+             data.notes is string &&
+             data.notes.size() <= 2000 &&
+             isValidMealType(data.mealType) &&
+             isValidMealDate(data.date) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // User Profiles & User-Scoped Meal Planner Data
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data);
+      allow update: if isOwner(uid) &&
+                       isValidUserProfile(request.resource.data) &&
+                       isCreatedAtUnchangedOrBackfilled();
+
+      match /meals/{mealId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+                         isValidMeal(request.resource.data);
+        allow update: if isOwner(uid) &&
+                         isValidMeal(request.resource.data) &&
+                         isCreatedAtUnchangedOrBackfilled();
+      }
+    }
+
+    // ===============================================================
+    // Suggested Meals Catalog (Read-only for authenticated users)
+    // ===============================================================
+
+    match /suggested_meals/{id} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+  }
+}

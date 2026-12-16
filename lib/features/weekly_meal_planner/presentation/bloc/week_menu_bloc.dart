@@ -1,3 +1,4 @@
+import 'package:cchelper/core/failures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
@@ -191,7 +192,6 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     Emitter<WeekMenuState> emit,
   ) async {
     final previousMenus = state.weeklyMenus;
-    final previousEditingMealId = state.editingMealId;
 
     final mealDate = _normalizeDate(event.meal.date);
     final existingDayMenu =
@@ -220,9 +220,11 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
       (failure) {
         emit(state.copyWith(
           weeklyMenus: previousMenus,
-          editingMealId: previousEditingMealId,
-          clearEditingMealId: previousEditingMealId == null,
-          errorMessage: 'Failed to update meal. Please try again.',
+          clearEditingMealId: true,
+          errorMessage: _mapFailureToMessage(
+            failure,
+            fallback: 'Failed to update meal. Please try again.',
+          ),
         ));
       },
       (_) {},
@@ -291,5 +293,15 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     Emitter<WeekMenuState> emit,
   ) {
     emit(WeekMenuState.initial());
+  }
+
+  String _mapFailureToMessage(Failure failure, {required String fallback}) {
+    if (failure is NetworkFailure) {
+      return 'No internet connection. Please check your network and try again.';
+    }
+    if (failure is AuthFailure) {
+      return failure.message;
+    }
+    return fallback;
   }
 }

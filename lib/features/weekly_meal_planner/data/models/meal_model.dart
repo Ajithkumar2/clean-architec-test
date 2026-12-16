@@ -81,10 +81,13 @@ class MealModel extends Meal {
 
   Map<String, dynamic> toFirestore({required bool isCreate}) {
     final trimmedUrl = referenceUrl?.trim();
-    final normalizedUrl =
-        (type == MealType.snack || trimmedUrl == null || trimmedUrl.isEmpty)
-            ? null
-            : trimmedUrl;
+    String? normalizedUrl;
+    if (type != MealType.snack && trimmedUrl != null && trimmedUrl.isNotEmpty) {
+      normalizedUrl =
+          (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://'))
+              ? trimmedUrl
+              : 'https://$trimmedUrl';
+    }
     final map = <String, dynamic>{
       'name': name,
       'referenceUrl': normalizedUrl,

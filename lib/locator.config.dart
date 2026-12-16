@@ -53,16 +53,26 @@ import 'package:cchelper/features/users/presentation/bloc/user_bloc.dart'
     as _i1002;
 import 'package:cchelper/features/weekly_meal_planner/data/datasources/meal_remote_datasource.dart'
     as _i1017;
+import 'package:cchelper/features/weekly_meal_planner/data/datasources/suggested_meal_remote_datasource.dart'
+    as _i462;
 import 'package:cchelper/features/weekly_meal_planner/data/repositories/meal_planner_repository_impl.dart'
     as _i419;
 import 'package:cchelper/features/weekly_meal_planner/domain/repositories/meal_planner_repository.dart'
     as _i658;
+import 'package:cchelper/features/weekly_meal_planner/domain/usecases/add_suggested_meal_to_plan_usecase.dart'
+    as _i662;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/delete_meal_usecase.dart'
     as _i740;
+import 'package:cchelper/features/weekly_meal_planner/domain/usecases/get_all_user_meals_usecase.dart'
+    as _i677;
+import 'package:cchelper/features/weekly_meal_planner/domain/usecases/get_suggested_meals_usecase.dart'
+    as _i676;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/get_week_menu_usecase.dart'
     as _i389;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/update_meal_usecase.dart'
     as _i619;
+import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/meal_library_bloc.dart'
+    as _i715;
 import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/week_menu_bloc.dart'
     as _i138;
 import 'package:cloud_firestore/cloud_firestore.dart' as _i974;
@@ -108,6 +118,11 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i974.FirebaseFirestore>(),
       ),
     );
+    gh.lazySingleton<_i462.SuggestedMealRemoteDataSource>(
+      () => _i462.SuggestedMealRemoteDataSourceImpl(
+        gh<_i974.FirebaseFirestore>(),
+      ),
+    );
     gh.lazySingleton<_i791.UserUseCase>(
       () => _i791.UserUseCase(gh<_i331.UserRepository>()),
     );
@@ -127,18 +142,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i117.AuthRepository>(),
       ),
     );
-    gh.lazySingleton<_i658.MealPlannerRepository>(
-      () => _i419.MealPlannerRepositoryImpl(gh<_i1017.MealRemoteDataSource>()),
-    );
-    gh.lazySingleton<_i740.DeleteMealUseCase>(
-      () => _i740.DeleteMealUseCase(gh<_i658.MealPlannerRepository>()),
-    );
-    gh.lazySingleton<_i389.GetWeekMenuUseCase>(
-      () => _i389.GetWeekMenuUseCase(gh<_i658.MealPlannerRepository>()),
-    );
-    gh.lazySingleton<_i619.UpdateMealUseCase>(
-      () => _i619.UpdateMealUseCase(gh<_i658.MealPlannerRepository>()),
-    );
     gh.factory<_i1021.PostBloc>(
       () => _i1021.PostBloc(gh<_i479.GetPostsUseCase>()),
     );
@@ -154,11 +157,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i361.WatchAuthState>(
       () => _i361.WatchAuthState(gh<_i117.AuthRepository>()),
     );
-    gh.factory<_i138.WeekMenuBloc>(
-      () => _i138.WeekMenuBloc(
-        getWeekMenuUseCase: gh<_i389.GetWeekMenuUseCase>(),
-        updateMealUseCase: gh<_i619.UpdateMealUseCase>(),
-        deleteMealUseCase: gh<_i740.DeleteMealUseCase>(),
+    gh.lazySingleton<_i658.MealPlannerRepository>(
+      () => _i419.MealPlannerRepositoryImpl(
+        gh<_i1017.MealRemoteDataSource>(),
+        gh<_i462.SuggestedMealRemoteDataSource>(),
       ),
     );
     gh.factory<_i571.AuthBloc>(
@@ -167,6 +169,39 @@ extension GetItInjectableX on _i174.GetIt {
         signOut: gh<_i695.SignOut>(),
         getCurrentUser: gh<_i823.GetCurrentUser>(),
         watchAuthState: gh<_i361.WatchAuthState>(),
+      ),
+    );
+    gh.lazySingleton<_i662.AddSuggestedMealToPlan>(
+      () => _i662.AddSuggestedMealToPlan(gh<_i658.MealPlannerRepository>()),
+    );
+    gh.lazySingleton<_i740.DeleteMealUseCase>(
+      () => _i740.DeleteMealUseCase(gh<_i658.MealPlannerRepository>()),
+    );
+    gh.lazySingleton<_i677.GetAllUserMeals>(
+      () => _i677.GetAllUserMeals(gh<_i658.MealPlannerRepository>()),
+    );
+    gh.lazySingleton<_i676.GetSuggestedMeals>(
+      () => _i676.GetSuggestedMeals(gh<_i658.MealPlannerRepository>()),
+    );
+    gh.lazySingleton<_i389.GetWeekMenuUseCase>(
+      () => _i389.GetWeekMenuUseCase(gh<_i658.MealPlannerRepository>()),
+    );
+    gh.lazySingleton<_i619.UpdateMealUseCase>(
+      () => _i619.UpdateMealUseCase(gh<_i658.MealPlannerRepository>()),
+    );
+    gh.factory<_i715.MealLibraryBloc>(
+      () => _i715.MealLibraryBloc(
+        getAllUserMeals: gh<_i677.GetAllUserMeals>(),
+        getSuggestedMeals: gh<_i676.GetSuggestedMeals>(),
+        addSuggestedMealToPlan: gh<_i662.AddSuggestedMealToPlan>(),
+        deleteMealUseCase: gh<_i740.DeleteMealUseCase>(),
+      ),
+    );
+    gh.factory<_i138.WeekMenuBloc>(
+      () => _i138.WeekMenuBloc(
+        getWeekMenuUseCase: gh<_i389.GetWeekMenuUseCase>(),
+        updateMealUseCase: gh<_i619.UpdateMealUseCase>(),
+        deleteMealUseCase: gh<_i740.DeleteMealUseCase>(),
       ),
     );
     return this;

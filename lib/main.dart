@@ -1,5 +1,6 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:cchelper/core/dio_client.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cchelper/core/router/app_router.dart';
 import 'package:cchelper/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:cchelper/features/auth/presentation/bloc/auth_event.dart';
 import 'package:cchelper/features/auth/presentation/bloc/auth_state.dart';
@@ -9,6 +10,7 @@ import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/week_men
 import 'package:cchelper/features/weekly_meal_planner/presentation/pages/account_settings_page.dart';
 import 'package:cchelper/features/weekly_meal_planner/presentation/pages/weekly_meal_planner_page.dart';
 import 'package:cchelper/locator.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,11 +27,13 @@ void main() async {
   );
   await configureDependencies();
   locator<DioClient>().init();
-  runApp(const MyApp());
+  runApp(MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  MyApp({super.key});
+
+  final _appRouter = AppRouter();
 
   @override
   Widget build(BuildContext context) {
@@ -42,39 +46,49 @@ class MyApp extends StatelessWidget {
           create: (_) => locator<WeekMenuBloc>(),
         ),
       ],
-      child: MaterialApp(
+      child: MaterialApp.router(
         title: 'CcHelper',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
           colorSchemeSeed: Colors.teal,
         ),
-        home: BlocConsumer<AuthBloc, AuthState>(
-          listener: (context, state) {
-            if (state is Authenticated) {
-              context.read<WeekMenuBloc>().add(const LoadWeekMenuEvent());
-            } else if (state is Unauthenticated) {
-              context.read<WeekMenuBloc>().add(const ClearWeekMenuEvent());
-            }
-          },
-          buildWhen: (previous, current) {
-            if ((previous is Unauthenticated || previous is AuthError) &&
-                current is AuthLoading) {
-              return false;
-            }
-            return true;
-          },
-          builder: (context, state) {
-            if (state is Authenticated) {
-              return const MainScreen();
-            }
-            if (state is Unauthenticated || state is AuthError) {
-              return const LoginPage();
-            }
-            return const _SplashLoader();
-          },
-        ),
+        routerConfig: _appRouter.config(),
       ),
+    );
+  }
+}
+
+@RoutePage()
+class AuthGatePage extends StatelessWidget {
+  const AuthGatePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<AuthBloc, AuthState>(
+      listener: (context, state) {
+        if (state is Authenticated) {
+          context.read<WeekMenuBloc>().add(const LoadWeekMenuEvent());
+        } else if (state is Unauthenticated) {
+          context.read<WeekMenuBloc>().add(const ClearWeekMenuEvent());
+        }
+      },
+      buildWhen: (previous, current) {
+        if ((previous is Unauthenticated || previous is AuthError) &&
+            current is AuthLoading) {
+          return false;
+        }
+        return true;
+      },
+      builder: (context, state) {
+        if (state is Authenticated) {
+          return const MainScreen();
+        }
+        if (state is Unauthenticated || state is AuthError) {
+          return const LoginPage();
+        }
+        return const _SplashLoader();
+      },
     );
   }
 }
