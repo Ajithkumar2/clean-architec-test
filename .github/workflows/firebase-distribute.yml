@@ -35,7 +35,7 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.9'   # match your project's Flutter version
+          flutter-version: '3.47.4'   # match your project's Flutter version
           channel: 'stable'
 
       - name: Set up Ruby (for Fastlane)
