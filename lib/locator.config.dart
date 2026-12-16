@@ -53,12 +53,18 @@ import 'package:cchelper/features/users/presentation/bloc/user_bloc.dart'
     as _i1002;
 import 'package:cchelper/features/weekly_meal_planner/data/datasources/meal_remote_datasource.dart'
     as _i1017;
+import 'package:cchelper/features/weekly_meal_planner/data/datasources/shared_plan_remote_datasource.dart'
+    as _i300;
 import 'package:cchelper/features/weekly_meal_planner/data/datasources/suggested_meal_remote_datasource.dart'
     as _i462;
 import 'package:cchelper/features/weekly_meal_planner/data/repositories/meal_planner_repository_impl.dart'
     as _i419;
+import 'package:cchelper/features/weekly_meal_planner/data/repositories/shared_plan_repository_impl.dart'
+    as _i125;
 import 'package:cchelper/features/weekly_meal_planner/domain/repositories/meal_planner_repository.dart'
     as _i658;
+import 'package:cchelper/features/weekly_meal_planner/domain/repositories/shared_plan_repository.dart'
+    as _i223;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/add_suggested_meal_to_plan_usecase.dart'
     as _i662;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/delete_meal_usecase.dart'
@@ -69,10 +75,16 @@ import 'package:cchelper/features/weekly_meal_planner/domain/usecases/get_sugges
     as _i676;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/get_week_menu_usecase.dart'
     as _i389;
+import 'package:cchelper/features/weekly_meal_planner/domain/usecases/shared_plan_usecases.dart'
+    as _i414;
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/update_meal_usecase.dart'
     as _i619;
+import 'package:cchelper/features/weekly_meal_planner/domain/usecases/watch_week_menu_usecase.dart'
+    as _i482;
 import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/meal_library_bloc.dart'
     as _i715;
+import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/shared_plans_bloc.dart'
+    as _i503;
 import 'package:cchelper/features/weekly_meal_planner/presentation/bloc/week_menu_bloc.dart'
     as _i138;
 import 'package:cloud_firestore/cloud_firestore.dart' as _i974;
@@ -142,6 +154,17 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i117.AuthRepository>(),
       ),
     );
+    gh.lazySingleton<_i300.SharedPlanRemoteDataSource>(
+      () => _i300.SharedPlanRemoteDataSourceImpl(
+        gh<_i974.FirebaseFirestore>(),
+        gh<_i117.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i223.SharedPlanRepository>(
+      () => _i125.SharedPlanRepositoryImpl(
+        gh<_i300.SharedPlanRemoteDataSource>(),
+      ),
+    );
     gh.factory<_i1021.PostBloc>(
       () => _i1021.PostBloc(gh<_i479.GetPostsUseCase>()),
     );
@@ -171,6 +194,33 @@ extension GetItInjectableX on _i174.GetIt {
         watchAuthState: gh<_i361.WatchAuthState>(),
       ),
     );
+    gh.lazySingleton<_i414.GetActivePlanId>(
+      () => _i414.GetActivePlanId(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.SetActivePlanId>(
+      () => _i414.SetActivePlanId(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.WatchMySharedPlans>(
+      () => _i414.WatchMySharedPlans(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.WatchPendingInvites>(
+      () => _i414.WatchPendingInvites(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.CreateSharedPlan>(
+      () => _i414.CreateSharedPlan(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.InviteMemberToPlan>(
+      () => _i414.InviteMemberToPlan(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.AcceptPlanInvite>(
+      () => _i414.AcceptPlanInvite(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.DeclinePlanInvite>(
+      () => _i414.DeclinePlanInvite(gh<_i223.SharedPlanRepository>()),
+    );
+    gh.lazySingleton<_i414.LeaveSharedPlan>(
+      () => _i414.LeaveSharedPlan(gh<_i223.SharedPlanRepository>()),
+    );
     gh.lazySingleton<_i662.AddSuggestedMealToPlan>(
       () => _i662.AddSuggestedMealToPlan(gh<_i658.MealPlannerRepository>()),
     );
@@ -189,6 +239,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i619.UpdateMealUseCase>(
       () => _i619.UpdateMealUseCase(gh<_i658.MealPlannerRepository>()),
     );
+    gh.lazySingleton<_i482.WatchWeekMenuUseCase>(
+      () => _i482.WatchWeekMenuUseCase(gh<_i658.MealPlannerRepository>()),
+    );
     gh.factory<_i715.MealLibraryBloc>(
       () => _i715.MealLibraryBloc(
         getAllUserMeals: gh<_i677.GetAllUserMeals>(),
@@ -202,6 +255,20 @@ extension GetItInjectableX on _i174.GetIt {
         getWeekMenuUseCase: gh<_i389.GetWeekMenuUseCase>(),
         updateMealUseCase: gh<_i619.UpdateMealUseCase>(),
         deleteMealUseCase: gh<_i740.DeleteMealUseCase>(),
+        watchWeekMenuUseCase: gh<_i482.WatchWeekMenuUseCase>(),
+      ),
+    );
+    gh.factory<_i503.SharedPlansBloc>(
+      () => _i503.SharedPlansBloc(
+        getActivePlanId: gh<_i414.GetActivePlanId>(),
+        setActivePlanId: gh<_i414.SetActivePlanId>(),
+        watchMySharedPlans: gh<_i414.WatchMySharedPlans>(),
+        watchPendingInvites: gh<_i414.WatchPendingInvites>(),
+        createSharedPlan: gh<_i414.CreateSharedPlan>(),
+        inviteMemberToPlan: gh<_i414.InviteMemberToPlan>(),
+        acceptPlanInvite: gh<_i414.AcceptPlanInvite>(),
+        declinePlanInvite: gh<_i414.DeclinePlanInvite>(),
+        leaveSharedPlan: gh<_i414.LeaveSharedPlan>(),
       ),
     );
     return this;

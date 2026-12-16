@@ -29,6 +29,13 @@ class WeeklyMealPlannerPage extends StatelessWidget {
               elevation: 0,
               actions: [
                 IconButton(
+                  icon: const Icon(Icons.group_rounded),
+                  tooltip: 'Shared Plans',
+                  onPressed: () {
+                    context.router.push(const SharedPlansRoute());
+                  },
+                ),
+                IconButton(
                   icon: const Icon(Icons.restaurant_menu_rounded),
                   tooltip: 'Meal Library',
                   onPressed: () {

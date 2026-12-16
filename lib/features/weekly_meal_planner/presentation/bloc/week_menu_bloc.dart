@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cchelper/core/failures.dart';
+import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
@@ -7,6 +10,7 @@ import '../../domain/entities/meal.dart';
 import '../../domain/usecases/delete_meal_usecase.dart';
 import '../../domain/usecases/get_week_menu_usecase.dart';
 import '../../domain/usecases/update_meal_usecase.dart';
+import '../../domain/usecases/watch_week_menu_usecase.dart';
 import 'week_menu_event.dart';
 import 'week_menu_state.dart';
 
@@ -15,11 +19,16 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
   final GetWeekMenuUseCase getWeekMenuUseCase;
   final UpdateMealUseCase updateMealUseCase;
   final DeleteMealUseCase deleteMealUseCase;
+  final WatchWeekMenuUseCase? watchWeekMenuUseCase;
+
+  StreamSubscription<Either<Failure, Map<DateTime, DayMenu>>>?
+      _weekMenuSubscription;
 
   WeekMenuBloc({
     required this.getWeekMenuUseCase,
     required this.updateMealUseCase,
     required this.deleteMealUseCase,
+    this.watchWeekMenuUseCase,
   }) : super(WeekMenuState.initial()) {
     on<LoadWeekMenuEvent>(_onLoadWeekMenu);
     on<ShiftWeekEvent>(_onShiftWeek);
@@ -31,6 +40,7 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     on<ToggleMealEditMode>(_onToggleMealEditMode);
     on<CancelMealEditEvent>(_onCancelMealEdit);
     on<ClearWeekMenuEvent>(_onClearWeekMenu);
+    on<WeekMenuStreamUpdatedEvent>(_onWeekMenuStreamUpdated);
   }
 
   DateTime _normalizeDate(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -63,6 +73,21 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
         ));
       },
     );
+
+    _subscribeToWeek(weekStart);
+  }
+
+  void _subscribeToWeek(DateTime weekStart) {
+    final watchUseCase = watchWeekMenuUseCase;
+    if (watchUseCase == null) return;
+
+    _weekMenuSubscription?.cancel();
+    _weekMenuSubscription = watchUseCase(weekStart).listen((either) {
+      either.fold(
+        (_) {},
+        (weekMenus) => add(WeekMenuStreamUpdatedEvent(weekMenus)),
+      );
+    });
   }
 
   Future<void> _onShiftWeek(
@@ -292,7 +317,28 @@ class WeekMenuBloc extends Bloc<WeekMenuEvent, WeekMenuState> {
     ClearWeekMenuEvent event,
     Emitter<WeekMenuState> emit,
   ) {
+    _weekMenuSubscription?.cancel();
+    _weekMenuSubscription = null;
     emit(WeekMenuState.initial());
+  }
+
+  void _onWeekMenuStreamUpdated(
+    WeekMenuStreamUpdatedEvent event,
+    Emitter<WeekMenuState> emit,
+  ) {
+    final updatedMenus = Map<DateTime, DayMenu>.from(state.weeklyMenus)
+      ..addAll(event.weekMenus);
+    emit(state.copyWith(
+      status: WeekMenuStatus.loaded,
+      weeklyMenus: updatedMenus,
+      errorMessage: null,
+    ));
+  }
+
+  @override
+  Future<void> close() {
+    _weekMenuSubscription?.cancel();
+    return super.close();
   }
 
   String _mapFailureToMessage(Failure failure, {required String fallback}) {

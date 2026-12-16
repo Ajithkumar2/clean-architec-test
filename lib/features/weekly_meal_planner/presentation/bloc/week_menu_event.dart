@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../domain/entities/day_menu.dart';
 import '../../domain/entities/meal.dart';
 import '../../domain/entities/meal_type.dart';
 
@@ -89,4 +90,13 @@ class CancelMealEditEvent extends WeekMenuEvent {
 
 class ClearWeekMenuEvent extends WeekMenuEvent {
   const ClearWeekMenuEvent();
+}
+
+class WeekMenuStreamUpdatedEvent extends WeekMenuEvent {
+  final Map<DateTime, DayMenu> weekMenus;
+
+  const WeekMenuStreamUpdatedEvent(this.weekMenus);
+
+  @override
+  List<Object?> get props => [weekMenus];
 }

@@ -75,6 +75,22 @@ class MealLibraryRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [SharedPlansPage]
+class SharedPlansRoute extends PageRouteInfo<void> {
+  const SharedPlansRoute({List<PageRouteInfo>? children})
+    : super(SharedPlansRoute.name, initialChildren: children);
+
+  static const String name = 'SharedPlansRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const SharedPlansPage();
+    },
+  );
+}
+
+/// generated route for
 /// [WeeklyMealPlannerPage]
 class WeeklyMealPlannerRoute extends PageRouteInfo<WeeklyMealPlannerRouteArgs> {
   WeeklyMealPlannerRoute({

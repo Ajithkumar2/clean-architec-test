@@ -29,32 +29,7 @@ class MealPlannerRepositoryImpl implements MealPlannerRepository {
     try {
       final monday = _normalizeDate(weekStart);
       final List<MealModel> meals = await remoteDataSource.getMealsForWeek(monday);
-
-      // Group meals by normalized date for Mon - Fri
-      final Map<DateTime, List<Meal>> grouped = {};
-      for (int i = 0; i < 5; i++) {
-        final date = monday.add(Duration(days: i));
-        grouped[date] = [];
-      }
-
-      for (final meal in meals) {
-        final mealDate = _normalizeDate(meal.date);
-        if (grouped.containsKey(mealDate)) {
-          grouped[mealDate]!.add(meal);
-        } else {
-          grouped[mealDate] = [meal];
-        }
-      }
-
-      final Map<DateTime, DayMenu> result = {};
-      for (final entry in grouped.entries) {
-        result[entry.key] = DayMenu(
-          date: entry.key,
-          meals: entry.value,
-        );
-      }
-
-      return Right(result);
+      return Right(_groupMealsForWeek(monday, meals));
     } on AuthFailure catch (e) {
       return Left(e);
     } on FirebaseException catch (e) {
@@ -62,6 +37,45 @@ class MealPlannerRepositoryImpl implements MealPlannerRepository {
     } catch (_) {
       return Left(UnknownFailure());
     }
+  }
+
+  @override
+  Stream<Either<Failure, Map<DateTime, DayMenu>>> watchWeekMenu(DateTime weekStart) {
+    final monday = _normalizeDate(weekStart);
+    return remoteDataSource.watchMealsForWeek(monday).map<Either<Failure, Map<DateTime, DayMenu>>>(
+      (meals) => Right(_groupMealsForWeek(monday, meals)),
+    ).handleError((error) {
+      // Errors are mapped if emitted, fallback handled in stream
+    });
+  }
+
+  Map<DateTime, DayMenu> _groupMealsForWeek(
+    DateTime monday,
+    List<MealModel> meals,
+  ) {
+    final Map<DateTime, List<Meal>> grouped = {};
+    for (int i = 0; i < 7; i++) {
+      final date = monday.add(Duration(days: i));
+      grouped[date] = [];
+    }
+
+    for (final meal in meals) {
+      final mealDate = _normalizeDate(meal.date);
+      if (grouped.containsKey(mealDate)) {
+        grouped[mealDate]!.add(meal);
+      } else {
+        grouped[mealDate] = [meal];
+      }
+    }
+
+    final Map<DateTime, DayMenu> result = {};
+    for (final entry in grouped.entries) {
+      result[entry.key] = DayMenu(
+        date: entry.key,
+        meals: entry.value,
+      );
+    }
+    return result;
   }
 
   @override

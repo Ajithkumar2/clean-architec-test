@@ -6,6 +6,7 @@ import '../entities/suggested_meal.dart';
 
 abstract class MealPlannerRepository {
   Future<Either<Failure, Map<DateTime, DayMenu>>> getWeekMenu(DateTime weekStart);
+  Stream<Either<Failure, Map<DateTime, DayMenu>>> watchWeekMenu(DateTime weekStart);
   Future<Either<Failure, Meal>> updateMeal(Meal meal);
   Future<Either<Failure, void>> deleteMeal(String mealId);
   Future<Either<Failure, List<Meal>>> getAllUserMeals();

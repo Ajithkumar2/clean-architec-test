@@ -1,6 +1,7 @@
 import 'package:cchelper/core/failures.dart';
 import 'package:cchelper/features/weekly_meal_planner/domain/entities/day_menu.dart';
 import 'package:cchelper/features/weekly_meal_planner/domain/entities/meal.dart';
+import 'package:cchelper/features/weekly_meal_planner/domain/entities/suggested_meal.dart';
 import 'package:cchelper/features/weekly_meal_planner/domain/repositories/meal_planner_repository.dart';
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/delete_meal_usecase.dart';
 import 'package:cchelper/features/weekly_meal_planner/domain/usecases/get_week_menu_usecase.dart';
@@ -30,6 +31,24 @@ class _FakeMealPlannerRepository implements MealPlannerRepository {
 
   @override
   Future<Either<Failure, void>> deleteMeal(String mealId) async => const Right(null);
+
+  @override
+  Stream<Either<Failure, Map<DateTime, DayMenu>>> watchWeekMenu(DateTime weekStart) =>
+      const Stream.empty();
+
+  @override
+  Future<Either<Failure, List<Meal>>> getAllUserMeals() async => const Right([]);
+
+  @override
+  Future<Either<Failure, List<SuggestedMeal>>> getSuggestedMeals() async =>
+      const Right([]);
+
+  @override
+  Future<Either<Failure, Meal>> addSuggestedMealToPlan(
+    SuggestedMeal suggestedMeal,
+    DateTime date,
+  ) async =>
+      Left(ServerFailure());
 }
 
 void main() {
