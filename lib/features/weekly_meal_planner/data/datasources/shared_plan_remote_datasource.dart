@@ -51,16 +51,38 @@ class SharedPlanRemoteDataSourceImpl implements SharedPlanRemoteDataSource {
     return (planId == null || planId.isEmpty) ? null : planId;
   }
 
+  Future<void> _setUserActivePlanOnBatch(
+    WriteBatch batch,
+    AppUser user,
+    String? activePlanId,
+  ) async {
+    final userRef = _firestore.collection('users').doc(user.uid);
+    final userDoc = await userRef.get();
+    final needsCreatedAt =
+        !userDoc.exists || userDoc.data()?['createdAt'] == null;
+
+    final data = <String, dynamic>{
+      'activePlanId': activePlanId,
+      'lastLoginAt': FieldValue.serverTimestamp(),
+    };
+    if (!userDoc.exists) {
+      data['displayName'] = user.displayName;
+      data['email'] = user.email;
+      data['photoUrl'] = user.photoUrl;
+    }
+    if (needsCreatedAt) {
+      data['createdAt'] = FieldValue.serverTimestamp();
+    }
+
+    batch.set(userRef, data, SetOptions(merge: true));
+  }
+
   @override
   Future<void> setActivePlanId(String? planId) async {
     final user = await _requireUser();
-    await _firestore.collection('users').doc(user.uid).set(
-      {
-        'activePlanId': planId,
-        'lastLoginAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    final batch = _firestore.batch();
+    await _setUserActivePlanOnBatch(batch, user, planId);
+    await batch.commit();
   }
 
   @override
@@ -123,14 +145,7 @@ class SharedPlanRemoteDataSourceImpl implements SharedPlanRemoteDataSource {
       'updatedAt': FieldValue.serverTimestamp(),
     });
 
-    batch.set(
-      _firestore.collection('users').doc(user.uid),
-      {
-        'activePlanId': docRef.id,
-        'lastLoginAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _setUserActivePlanOnBatch(batch, user, docRef.id);
 
     await batch.commit();
 
@@ -182,7 +197,6 @@ class SharedPlanRemoteDataSourceImpl implements SharedPlanRemoteDataSource {
     final user = await _requireUser();
     final planRef = _firestore.collection('meal_plans').doc(invite.planId);
     final inviteRef = _firestore.collection('plan_invites').doc(invite.id);
-    final userRef = _firestore.collection('users').doc(user.uid);
 
     final batch = _firestore.batch();
     batch.update(planRef, {
@@ -197,14 +211,7 @@ class SharedPlanRemoteDataSourceImpl implements SharedPlanRemoteDataSource {
       'status': 'accepted',
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    batch.set(
-      userRef,
-      {
-        'activePlanId': invite.planId,
-        'lastLoginAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _setUserActivePlanOnBatch(batch, user, invite.planId);
 
     await batch.commit();
   }
@@ -222,7 +229,6 @@ class SharedPlanRemoteDataSourceImpl implements SharedPlanRemoteDataSource {
   Future<void> leaveSharedPlan(MealPlan plan) async {
     final user = await _requireUser();
     final planRef = _firestore.collection('meal_plans').doc(plan.id);
-    final userRef = _firestore.collection('users').doc(user.uid);
 
     final batch = _firestore.batch();
     if (plan.ownerUid == user.uid) {
@@ -234,14 +240,7 @@ class SharedPlanRemoteDataSourceImpl implements SharedPlanRemoteDataSource {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
-    batch.set(
-      userRef,
-      {
-        'activePlanId': null,
-        'lastLoginAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await _setUserActivePlanOnBatch(batch, user, null);
     await batch.commit();
   }
 }
