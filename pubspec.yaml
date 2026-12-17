@@ -35,6 +35,15 @@ dev_dependencies:
   injectable_generator: ^2.4.0
   mockito: ^5.4.0
   auto_route_generator: ^10.5.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#00796B"
+  adaptive_icon_foreground: "assets/icon/app_icon.png"
+  remove_alpha_ios: true
